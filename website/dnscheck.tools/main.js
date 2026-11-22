@@ -434,14 +434,14 @@ const testDNS = () => new Promise(done => {
     console.log('WebSocket opened')
     // generate some DNS requests
     for (let i = 0; i < 4; i++) {
-      await makeQuery(`${String.fromCharCode(97 + i)}.${clientId}-nullip.test.dnscheck.tools`, 10000, abortController.signal)
+      await makeQuery(`${String.fromCharCode(97 + i)}.${clientId}-nxdomain.test.dnscheck.tools`, 10000, abortController.signal)
     }
     // test IPv6 support
     if (!seenIPv6) {
-      await makeQuery(`${clientId}-nullip.test-ipv6.dnscheck.tools`, 10000, abortController.signal)
-    }
-    if (!seenIPv6) {
-      ipv6StatusSpan.innerHTML = '<span class="red" title="Your DNS resolvers cannot reach nameservers over IPv6">IPv6</span>'
+      const connected = await makeQuery(`${clientId}.test-ipv6.dnscheck.tools`, 10000, abortController.signal)
+      if (!connected) {
+        ipv6StatusSpan.innerHTML = '<span class="red" title="Your DNS resolvers cannot reach nameservers over IPv6">IPv6</span>'
+      }
     }
     // test DNSSEC validation
     drawDNSSEC()

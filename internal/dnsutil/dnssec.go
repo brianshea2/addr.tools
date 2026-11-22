@@ -267,7 +267,7 @@ func (p *DnssecProvider) Prove(req, resp *dns.Msg, validFrom, validTo uint32) er
 				Name:   q.Name,
 				Rrtype: dns.TypeNSEC,
 				Class:  dns.ClassINET,
-				Ttl:    p.SigningKey.Hdr.Ttl,
+				Ttl:    5,
 			},
 			NextDomain: "\\000." + ToLowerAscii(q.Name),
 			TypeBitMap: types,

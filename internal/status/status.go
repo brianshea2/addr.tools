@@ -53,7 +53,7 @@ func (h *StatusHandler) GenerateRecords(q *dns.Question, zone string) (rrs []dns
 						Name:   q.Name,
 						Rrtype: dns.TypeTXT,
 						Class:  dns.ClassINET,
-						Ttl:    1,
+						Ttl:    0,
 					},
 					Txt: dnsutil.SplitForTxt(s.String()),
 				}

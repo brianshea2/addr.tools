@@ -27,16 +27,16 @@ func (h *SimpleHandler) initSoaSig() {
 	soa := h.SOA(nil, false)
 	ttl := soa[0].Header().Ttl
 	now := uint32(time.Now().Unix())
-	sigs, err := h.DnssecProvider.Sign(soa, now-3600, now+3600+2*ttl)
+	sigs, err := h.DnssecProvider.Sign(soa, now-3600, now+7200+ttl)
 	if err != nil {
 		log.Fatal(err)
 	}
 	h.soaSig.Store(sigs[0].(*dns.RRSIG))
 	go func() {
 		for {
-			time.Sleep(time.Duration(rand.Int63n(int64(ttl/2))+int64(ttl/2)) * time.Second)
+			time.Sleep(time.Duration(rand.Intn(1800)+1800) * time.Second)
 			now = uint32(time.Now().Unix())
-			sigs, err = h.DnssecProvider.Sign(soa, now-3600, now+3600+2*ttl)
+			sigs, err = h.DnssecProvider.Sign(soa, now-3600, now+7200+ttl)
 			if err != nil {
 				log.Fatal(err)
 			}
@@ -71,41 +71,38 @@ func (h *SimpleHandler) Init(privKeyBytes []byte) *SimpleHandler {
 	return h
 }
 
-func (h *SimpleHandler) SOA(q *dns.Question, includeSig bool) (rrs []dns.RR) {
+func (h *SimpleHandler) SOA(q *dns.Question, includeSig bool) []dns.RR {
 	var name string
 	if q == nil {
 		name = h.Zone
 	} else {
 		name = q.Name[len(q.Name)-len(h.Zone):]
 	}
-	if includeSig {
-		rrs = make([]dns.RR, 1, 2)
-	} else {
-		rrs = make([]dns.RR, 1)
-	}
-	rrs[0] = &dns.SOA{
+	soa := &dns.SOA{
 		Hdr: dns.RR_Header{
 			Name:   name,
 			Rrtype: dns.TypeSOA,
 			Class:  dns.ClassINET,
-			Ttl:    1800,
+			Ttl:    5,
 		},
 		Ns:      h.Ns[0],
 		Mbox:    h.HostMasterMbox,
 		Serial:  1,
-		Refresh: 1800,
-		Retry:   1800,
-		Expire:  3600,
-		Minttl:  1800,
+		Refresh: 0,
+		Retry:   0,
+		Expire:  0,
+		Minttl:  5,
 	}
-	if !includeSig {
-		return
+	var sig dns.RR
+	if includeSig {
+		sig = h.soaSig.Load()
 	}
-	if sig := h.soaSig.Load(); sig != nil {
-		rrs = append(rrs, dns.Copy(sig))
-		rrs[1].Header().Name = name
+	if sig == nil {
+		return []dns.RR{soa}
 	}
-	return
+	sig = dns.Copy(sig)
+	sig.Header().Name = name
+	return []dns.RR{soa, sig}
 }
 
 func (h *SimpleHandler) ServeDNS(w dns.ResponseWriter, req *dns.Msg) {
@@ -180,7 +177,7 @@ func (h *SimpleHandler) ServeDNS(w dns.ResponseWriter, req *dns.Msg) {
 					Name:   q.Name,
 					Rrtype: dns.TypeHINFO,
 					Class:  dns.ClassINET,
-					Ttl:    1800,
+					Ttl:    0,
 				},
 				Cpu: "RFC8482",
 				Os:  "",
