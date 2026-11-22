@@ -41,6 +41,20 @@ const (
 	MaxDnscheckLargeResponseRate = 10 // per second
 )
 
+type logWriter struct {
+	*bufio.Writer
+}
+
+func (w *logWriter) Write(p []byte) (int, error) {
+	if len(p) > w.Available() {
+		err := w.Flush()
+		if err != nil {
+			return 0, err
+		}
+	}
+	return w.Writer.Write(p)
+}
+
 type Config struct {
 	HTTPSocketPath        string
 	RequestLogPath        string
@@ -127,7 +141,7 @@ func (config *Config) Run() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		buffer := bufio.NewWriter(requestLogFile)
+		buffer := &logWriter{bufio.NewWriter(requestLogFile)}
 		defer buffer.Flush()
 		requestLogger = log.New(buffer, "", log.LstdFlags)
 	}
