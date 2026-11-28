@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"mime"
 	"net/http"
 	"net/url"
+	"slices"
 )
 
 var (
@@ -111,7 +113,11 @@ func (p *RequestValues) Values(key string) (vals []interface{}, err error) {
 				return
 			}
 			if v, ok := obj[key]; ok {
-				vals = append(vals, v)
+				if s, isArray := v.([]interface{}); isArray {
+					vals = s
+				} else {
+					vals = append(vals, v)
+				}
 			}
 		}
 		fallthrough
@@ -151,4 +157,20 @@ func (p *RequestValues) GetString(key string) (string, error) {
 		}
 	}
 	return str, err
+}
+
+func (p *RequestValues) GetStrings(key string) ([]string, error) {
+	vals, err := p.Values(key)
+	if err != nil || len(vals) == 0 {
+		return nil, err
+	}
+	m := make(map[string]struct{})
+	for _, v := range vals {
+		if s, ok := v.(string); ok {
+			m[s] = struct{}{}
+		} else {
+			err = ErrValueUnexpectedType
+		}
+	}
+	return slices.Collect(maps.Keys(m)), err
 }

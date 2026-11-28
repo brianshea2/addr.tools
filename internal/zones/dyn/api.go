@@ -109,11 +109,11 @@ func (h *HTTPHandler) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	// get "ip"
-	ipStr, err := values.GetString("ip")
-	if err != nil {
+	ipStrs, err := values.GetStrings("ip")
+	if len(ipStrs) > 2 || err != nil {
 		switch {
-		case errors.Is(err, httputil.ErrAmbiguousValues):
-			http.Error(w, "multiple values found for \"ip\"", http.StatusBadRequest)
+		case err == nil:
+			http.Error(w, "too many values found for \"ip\"", http.StatusBadRequest)
 		case errors.Is(err, httputil.ErrValueUnexpectedType):
 			http.Error(w, "\"ip\" must be a string", http.StatusBadRequest)
 		default:
@@ -123,32 +123,44 @@ func (h *HTTPHandler) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	// parse "ip"
-	var ip net.IP
-	if len(ipStr) > 0 {
+	var ips []net.IP
+	for _, ipStr := range ipStrs {
 		if ipStr == "self" {
 			ipStr = req.Header.Get("X-Real-IP")
 		}
-		ip = net.ParseIP(ipStr)
+		ip := net.ParseIP(ipStr)
 		if ip == nil {
 			http.Error(w, "invalid value for \"ip\"", http.StatusBadRequest)
+			return
+		}
+		ips = append(ips, ip)
+	}
+	if len(ips) == 2 && (ips[0].To4() == nil) == (ips[1].To4() == nil) {
+		if ips[0].Equal(ips[1]) {
+			ips = []net.IP{ips[0]}
+		} else {
+			http.Error(w, "specify up to one IPv4 address and one IPv6 address for \"ip\"", http.StatusBadRequest)
 			return
 		}
 	}
 	// try to use the entire body as the "ip" value if not found
 	// warning: could contain form values (i.e., "secret=...")
-	if ip == nil && req.Method != http.MethodGet {
+	if len(ips) == 0 && req.Method != http.MethodGet {
 		bodyText, _ := values.BodyText()
 		if bodyText == "self" {
 			bodyText = req.Header.Get("X-Real-IP")
 		}
-		ip = net.ParseIP(bodyText)
+		ip := net.ParseIP(bodyText)
+		if ip != nil {
+			ips = []net.IP{ip}
+		}
 	}
 	// calculate domain
 	domain := fmt.Sprintf("%x.%s", sha256.Sum224([]byte(secret)), h.Zone)
 	switch req.Method {
 	case http.MethodDelete:
 		// prohibit "ip"
-		if ip != nil {
+		if len(ips) > 0 {
 			http.Error(w, "delete removes all addresses, do not specify \"ip\"", http.StatusBadRequest)
 			return
 		}
@@ -165,17 +177,19 @@ func (h *HTTPHandler) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	default:
 		// write domain if "ip" not specified
-		if ip == nil {
+		if len(ips) == 0 {
 			w.Header().Set("Content-Type", "text/plain")
 			fmt.Fprintln(w, domain)
 			return
 		}
 		// update ip
-		err = UpdateIP(domain, ip, h.DataStore)
-		if err != nil {
-			log.Printf("[error] dyn.HTTPHandler.ServeHTTP: UpdateIP: %v", err)
-			http.Error(w, "server error", http.StatusInternalServerError)
-			return
+		for _, ip := range ips {
+			err = UpdateIP(domain, ip, h.DataStore)
+			if err != nil {
+				log.Printf("[error] dyn.HTTPHandler.ServeHTTP: UpdateIP: %v", err)
+				http.Error(w, "server error", http.StatusInternalServerError)
+				return
+			}
 		}
 		w.Header().Set("Content-Type", "text/plain")
 		w.WriteHeader(http.StatusOK)

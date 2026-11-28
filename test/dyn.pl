@@ -68,7 +68,7 @@ expect( curl($q, $d, '-X', 'DELETE'),                           withNewline('mul
 # POST with different GET ip
 $q = '?secret=' . uri_escape(secret(8));
 $d = "--data-urlencode 'secret=" . secret(8) . "'";
-expect( curl("$q&ip=192.0.2.101", $d, '-d', 'ip=192.0.2.202'),  withNewline('multiple values found for "ip"') );
+expect( curl("$q&ip=192.0.2.101", $d, '-d', 'ip=192.0.2.202'),  withNewline('specify up to one IPv4 address and one IPv6 address for "ip"') );
 
 # invalid IP
 $q = '?secret=' . uri_escape(secret(9));

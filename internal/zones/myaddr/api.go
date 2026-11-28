@@ -437,11 +437,11 @@ func (h *UpdateHandler) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	// get "ip"
-	ipStr, err := values.GetString("ip")
-	if err != nil {
+	ipStrs, err := values.GetStrings("ip")
+	if len(ipStrs) > 2 || err != nil {
 		switch {
-		case errors.Is(err, httputil.ErrAmbiguousValues):
-			http.Error(w, "multiple values found for \"ip\"", http.StatusBadRequest)
+		case err == nil:
+			http.Error(w, "too many values found for \"ip\"", http.StatusBadRequest)
 		case errors.Is(err, httputil.ErrValueUnexpectedType):
 			http.Error(w, "\"ip\" must be a string", http.StatusBadRequest)
 		default:
@@ -451,14 +451,23 @@ func (h *UpdateHandler) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	// parse "ip"
-	var ip net.IP
-	if len(ipStr) > 0 {
+	var ips []net.IP
+	for _, ipStr := range ipStrs {
 		if ipStr == "self" {
 			ipStr = req.Header.Get("X-Real-IP")
 		}
-		ip = net.ParseIP(ipStr)
+		ip := net.ParseIP(ipStr)
 		if ip == nil {
 			http.Error(w, "invalid value for \"ip\"", http.StatusBadRequest)
+			return
+		}
+		ips = append(ips, ip)
+	}
+	if len(ips) == 2 && (ips[0].To4() == nil) == (ips[1].To4() == nil) {
+		if ips[0].Equal(ips[1]) {
+			ips = []net.IP{ips[0]}
+		} else {
+			http.Error(w, "specify up to one IPv4 address and one IPv6 address for \"ip\"", http.StatusBadRequest)
 			return
 		}
 	}
@@ -497,7 +506,7 @@ func (h *UpdateHandler) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	switch req.Method {
 	case http.MethodDelete:
 		// prohibit "ip" and "acme_challenge"
-		if ip != nil || len(challenge) > 0 {
+		if len(ips) > 0 || len(challenge) > 0 {
 			http.Error(w, "delete removes all ip addresses, do not specify \"ip\" or \"acme_challenge\"", http.StatusBadRequest)
 			return
 		}
@@ -514,18 +523,20 @@ func (h *UpdateHandler) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	default:
 		// require "ip" xor "acme_challenge"
-		if (ip == nil && len(challenge) == 0) || (ip != nil && len(challenge) > 0) {
+		if (len(ips) == 0 && len(challenge) == 0) || (len(ips) > 0 && len(challenge) > 0) {
 			http.Error(w, "must specify either \"ip\" or \"acme_challenge\"", http.StatusBadRequest)
 			return
 		}
 		switch {
-		case ip != nil:
+		case len(ips) > 0:
 			// update ip
-			err = dyn.UpdateIP(name, ip, h.DataStore)
-			if err != nil {
-				log.Printf("[error] myaddr.UpdateHandler.ServeHTTP: UpdateIP: %v", err)
-				http.Error(w, "server error", http.StatusInternalServerError)
-				return
+			for _, ip := range ips {
+				err = dyn.UpdateIP(name, ip, h.DataStore)
+				if err != nil {
+					log.Printf("[error] myaddr.UpdateHandler.ServeHTTP: UpdateIP: %v", err)
+					http.Error(w, "server error", http.StatusInternalServerError)
+					return
+				}
 			}
 		case len(challenge) > 0:
 			// add challenge
