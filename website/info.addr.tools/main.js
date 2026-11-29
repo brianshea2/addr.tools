@@ -86,10 +86,6 @@ const drawDns = (records, div) => {
   }).join('')
 }
 
-const geoLookup = (ip, { signal }) => fetchOk(`https://ip.addr.tools/${ip.toRange(ip.is4() ? 24 : 56).start}`, { signal })
-  .then(r => r.json())
-  .then(o => [ o.city, o.region, o.country ].filter(Boolean).join(', '))
-
 let abortController
 const loadInfo = async () => {
   abortController = new AbortController()
@@ -129,12 +125,6 @@ const loadInfo = async () => {
   document.body.innerHTML += `<div id="rdap-container">` +
     `<h2><span title="Registration Data Access Protocol">RDAP</span></h2>` +
     `<div id="rdap-data">loading...</div></div>`
-
-  if (query instanceof IPAddr) {
-    geoLookup(query, { signal }).then(geo => {
-      document.body.firstElementChild.innerHTML += `<div id="geo-data">${encode(geo)}</div>`
-    }).catch(() => {})
-  }
 
   if (!(query instanceof IPRange)) {
     const dnsDataDiv = document.getElementById('dns-data')
