@@ -214,12 +214,6 @@ func (h *DnscheckHandler) ServeDNS(w dns.ResponseWriter, req *dns.Msg) {
 			if opts != nil && opts.NoTruncate {
 				break
 			}
-			if opts != nil && opts.Truncate {
-				resp.Truncated = true
-				resp.Answer = nil
-				resp.Ns = nil
-				break
-			}
 			resp.Truncate(dnsutil.GetMaxUdpSize(req))
 			if opts != nil && opts.Compress {
 				resp.Compress = true
@@ -230,10 +224,26 @@ func (h *DnscheckHandler) ServeDNS(w dns.ResponseWriter, req *dns.Msg) {
 			}
 		}
 	}()
+	// truncated response requested
+	if opts != nil && opts.Truncate && proto == dnsutil.ProtoUDP {
+		resp.Rcode = dns.RcodeSuccess
+		resp.Truncated = true
+		return
+	}
 	// defer dnssec proof
 	defer func() {
+		if h.DnssecProvider == nil {
+			return
+		}
 		if opts != nil && opts.NoSig {
 			return
+		}
+		// shortcut for large signatures known to truncate
+		if h.DnssecProvider.SigningKey.Algorithm == dns.MLDSA44 && proto == dnsutil.ProtoUDP {
+			if opts == nil || !opts.NoTruncate {
+				resp.Truncated = true
+				return
+			}
 		}
 		var validFrom, validTo uint32
 		if opts != nil && opts.ExpiredSig != 0 {
