@@ -2,6 +2,7 @@ package dnsutil
 
 import (
 	"encoding/json"
+	"fmt"
 
 	"github.com/miekg/dns"
 )
@@ -45,6 +46,10 @@ func (p *StaticRecords) UnmarshalJSON(data []byte) error {
 		s[i], err = dns.NewRR(str)
 		if err != nil {
 			return err
+		}
+		if s[i] == nil {
+			// NewRR returns nil with no error if str contains no record
+			return fmt.Errorf("no record found in %q", str)
 		}
 	}
 	*p = s
