@@ -3,7 +3,7 @@
 ## This repo contains the source code for:
 - [challenges.addr.tools](https://challenges.addr.tools/) - dns-01 ACME challenge helper zone
 - [dyn.addr.tools](https://dyn.addr.tools/) - dynamic DNS for your own domains, no account required
-- [info.addr.tools](https://info.addr.tools/) - explore identifying information for domain names and IP addresses
+- [info.addr.tools](https://info.addr.tools/help) - explore identifying information for domain names and IP addresses
 - [myip.addr.tools](https://myip.addr.tools/help) - get your public IP address
 - [dnscheck.tools](https://dnscheck.tools/) - identify your DNS resolvers, check DNSSEC validation, and perform other DNS tests
 - [myaddr.tools](https://myaddr.tools/) - dynamic DNS with a free custom subdomain, no account required
