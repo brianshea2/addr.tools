@@ -546,18 +546,15 @@ const testDNS = () => new Promise(done => {
 
 // detects DNS average round trip time
 const testRTT = async () => {
-  let name, start, rtt, avg
-  for (let i = 0; i < 5; i++) {
-    for (const tld of [ 'com', 'net', 'org' ]) {
-      name = `test-${Math.random().toString(36).slice(2)}.null-addr.${tld}`
-      start = Date.now()
-      await fetch('https://' + name).catch(() => {})
-      rtt = Date.now() - start
-      console.log(`RTT: ${name}\t${rtt}ms`)
-      rtts.push(rtt)
-      avg = Math.round(rtts.reduce((sum, x) => sum + x) / rtts.length)
-      rttStatusSpan.innerHTML = `<span class="${avg <= 150 ? 'green' : avg <= 500 ? 'yellow' : 'red'}">${avg}ms</span>`
-    }
+  for (let i = 0; i < 10; i++) {
+    const name = `${Math.floor(Math.random() * 0xffffffff).toString(16)}.null.addr.tools`
+    const start = Date.now()
+    await fetch('https://' + name).catch(() => {})
+    const rtt = Date.now() - start
+    console.log(`RTT: ${name}\t${rtt}ms`)
+    rtts.push(rtt)
+    const avg = Math.round(rtts.reduce((sum, x) => sum + x) / rtts.length)
+    rttStatusSpan.innerHTML = `<span class="${avg <= 150 ? 'green' : avg <= 500 ? 'yellow' : 'red'}">${avg}ms</span>`
   }
   rttStatusSpan.classList.remove('light')
 }
