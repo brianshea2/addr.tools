@@ -25,7 +25,7 @@ const (
 
 type WebsocketWatcherMessage struct {
 	req     *dns.Msg
-	proto   string
+	proto   dnsutil.Proto
 	raddr   net.Addr
 	cstate  *tls.ConnectionState
 	wsProto string
@@ -54,7 +54,7 @@ func (msg *WebsocketWatcherMessage) MarshalJSON() ([]byte, error) {
 		Used0RTT              bool   `json:"used0RTT,omitempty"`
 	}
 	r.Time = msg.time
-	r.Proto = msg.proto
+	r.Proto = msg.proto.String()
 	switch a := msg.raddr.(type) {
 	case *net.UDPAddr:
 		r.RemoteIp = a.IP.String()
@@ -88,7 +88,7 @@ func (msg *WebsocketWatcherMessage) MarshalJSON() ([]byte, error) {
 		if msg.cstate.CurveID != 0 {
 			r.TLSNamedGroup = msg.cstate.CurveID.String()
 		}
-		if msg.proto == dnsutil.ProtoQUIC {
+		if msg.proto == dnsutil.QUIC {
 			// hack: QUIC version stored in TLSUnique by QUICStreamListener
 			r.QUICVersion = string(msg.cstate.TLSUnique)
 			// hack: Used0RTT stored in NegotiatedProtocolIsMutual by QUICStreamListener
@@ -110,7 +110,7 @@ func NewWebsocketWatcher(conn *websocket.Conn) *WebsocketWatcher {
 	}
 }
 
-func (ws *WebsocketWatcher) Send(req *dns.Msg, proto string, remoteAddr net.Addr, connState *tls.ConnectionState) {
+func (ws *WebsocketWatcher) Send(req *dns.Msg, proto dnsutil.Proto, remoteAddr net.Addr, connState *tls.ConnectionState) {
 	select {
 	case ws.ch <- &WebsocketWatcherMessage{req, proto, remoteAddr, connState, ws.conn.Subprotocol(), uint32(time.Now().Unix())}:
 	default:

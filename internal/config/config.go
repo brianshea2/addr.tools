@@ -309,7 +309,7 @@ func (config *Config) Run() {
 	defer func() {
 		shutdownWaitGroup.Go(func() {
 			udpServer.Shutdown()
-			log.Print("[info] dns udp server shutdown complete")
+			log.Print("[info] stopped dns udp listener")
 		})
 	}()
 	go func() {
@@ -324,13 +324,12 @@ func (config *Config) Run() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		log.Print("[info] stopped dns udp listener")
 	}()
 	var tcpServer *dns.Server
 	defer func() {
 		shutdownWaitGroup.Go(func() {
 			tcpServer.Shutdown()
-			log.Print("[info] dns tcp server shutdown complete")
+			log.Print("[info] stopped dns tcp listener")
 		})
 	}()
 	go func() {
@@ -345,7 +344,6 @@ func (config *Config) Run() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		log.Print("[info] stopped dns tcp listener")
 	}()
 	if len(config.TLSCertPath) > 0 && len(config.TLSKeyPath) > 0 {
 		cert, err := tls.LoadX509KeyPair(config.TLSCertPath, config.TLSKeyPath)
@@ -363,7 +361,7 @@ func (config *Config) Run() {
 		defer func() {
 			shutdownWaitGroup.Go(func() {
 				dotServer.Shutdown()
-				log.Print("[info] dns over tls server shutdown complete")
+				log.Print("[info] stopped dns over tls listener")
 			})
 		}()
 		go func() {
@@ -393,13 +391,12 @@ func (config *Config) Run() {
 			if err != nil {
 				log.Fatal(err)
 			}
-			log.Print("[info] stopped dns over tls listener")
 		}()
 		var doqServer *dns.Server
 		defer func() {
 			shutdownWaitGroup.Go(func() {
 				doqServer.Shutdown()
-				log.Print("[info] dns over quic server shutdown complete")
+				log.Print("[info] stopped dns over quic listener")
 			})
 		}()
 		go func() {
@@ -466,7 +463,6 @@ func (config *Config) Run() {
 			if err != nil {
 				log.Fatal(err)
 			}
-			log.Print("[info] stopped dns over quic listener")
 		}()
 	}
 
@@ -476,7 +472,7 @@ func (config *Config) Run() {
 		defer func() {
 			shutdownWaitGroup.Go(func() {
 				httpServer.Shutdown(context.Background())
-				log.Print("[info] http server shutdown complete")
+				log.Print("[info] stopped http socket listener")
 			})
 		}()
 		go func() {
@@ -495,7 +491,6 @@ func (config *Config) Run() {
 			if err != nil && !errors.Is(err, http.ErrServerClosed) {
 				log.Fatal(err)
 			}
-			log.Print("[info] stopped http socket listener")
 		}()
 	}
 

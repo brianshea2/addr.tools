@@ -210,7 +210,7 @@ func (h *DnscheckHandler) ServeDNS(w dns.ResponseWriter, req *dns.Msg) {
 			resp.Compress = true
 		}
 		switch proto {
-		case dnsutil.ProtoUDP:
+		case dnsutil.UDP:
 			if opts != nil && opts.NoTruncate {
 				break
 			}
@@ -218,14 +218,14 @@ func (h *DnscheckHandler) ServeDNS(w dns.ResponseWriter, req *dns.Msg) {
 			if opts != nil && opts.Compress {
 				resp.Compress = true
 			}
-		case dnsutil.ProtoTLS, dnsutil.ProtoQUIC:
+		case dnsutil.TLS, dnsutil.QUIC:
 			if dnsutil.HasPadding(req) {
 				dnsutil.AddPadding(resp, dnsutil.ResponsePaddingBlockLength)
 			}
 		}
 	}()
 	// truncated response requested
-	if opts != nil && opts.Truncate && proto == dnsutil.ProtoUDP {
+	if opts != nil && opts.Truncate && proto == dnsutil.UDP {
 		resp.Rcode = dns.RcodeSuccess
 		resp.Truncated = true
 		return
@@ -239,7 +239,7 @@ func (h *DnscheckHandler) ServeDNS(w dns.ResponseWriter, req *dns.Msg) {
 			return
 		}
 		// shortcut for large signatures known to truncate
-		if h.DnssecProvider.SigningKey.Algorithm == dns.MLDSA44 && proto == dnsutil.ProtoUDP {
+		if h.DnssecProvider.SigningKey.Algorithm == dns.MLDSA44 && proto == dnsutil.UDP {
 			if opts == nil || !opts.NoTruncate {
 				resp.Truncated = true
 				return
@@ -511,7 +511,7 @@ func (h *DnscheckHandler) ServeDNS(w dns.ResponseWriter, req *dns.Msg) {
 		if cs := w.(dns.ConnectionStater).ConnectionState(); cs != nil {
 			tlsVersion := strings.ReplaceAll(tls.VersionName(cs.Version), " ", "")
 			var used0RTT bool
-			if proto == dnsutil.ProtoQUIC {
+			if proto == dnsutil.QUIC {
 				// hack: QUIC version stored in TLSUnique by QUICStreamListener
 				txts = append(txts, fmt.Sprintf("QUIC: (%s)-(%s)-(%s)-(%s)", cs.TLSUnique, tlsVersion, cs.CurveID, tls.CipherSuiteName(cs.CipherSuite)))
 				// hack: Used0RTT stored in NegotiatedProtocolIsMutual by QUICStreamListener

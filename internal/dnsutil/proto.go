@@ -6,25 +6,46 @@ import (
 	"github.com/miekg/dns"
 )
 
+type Proto int
+
 const (
-	ProtoUDP  = "UDP"
-	ProtoTCP  = "TCP"
-	ProtoTLS  = "TLS"
-	ProtoQUIC = "QUIC"
+	_ Proto = iota
+	UDP
+	TCP
+	TLS
+	QUIC
 )
 
-func GetProtocol(w dns.ResponseWriter) string {
-	switch w.LocalAddr().(type) {
+func GetProtocol(w dns.ResponseWriter) Proto {
+	switch a := w.LocalAddr().(type) {
 	case *net.UDPAddr:
-		if w.(dns.ConnectionStater).ConnectionState() != nil {
-			return ProtoQUIC
+		switch a.Port {
+		case 53:
+			return UDP
+		case 853:
+			return QUIC
 		}
-		return ProtoUDP
 	case *net.TCPAddr:
-		if w.(dns.ConnectionStater).ConnectionState() != nil {
-			return ProtoTLS
+		switch a.Port {
+		case 53:
+			return TCP
+		case 853:
+			return TLS
 		}
-		return ProtoTCP
 	}
-	return ""
+	return Proto(0)
+}
+
+func (p Proto) String() string {
+	switch p {
+	case UDP:
+		return "UDP"
+	case TCP:
+		return "TCP"
+	case TLS:
+		return "TLS"
+	case QUIC:
+		return "QUIC"
+	}
+	return "Unknown Protocol"
 }

@@ -79,11 +79,7 @@ func AddPadding(msg *dns.Msg, blockLength int) {
 	if opt == nil {
 		return
 	}
-	packed, _ := msg.Pack()
-	if packed == nil {
-		return
-	}
-	msgLength := len(packed) + 4 // EDNS0PADDING option adds 4 bytes
+	msgLength := msg.Len() + 4 // EDNS0PADDING option adds 4 bytes
 	paddingLength := msgLength % blockLength
 	if paddingLength > 0 {
 		paddingLength = blockLength - paddingLength
@@ -94,15 +90,15 @@ func AddPadding(msg *dns.Msg, blockLength int) {
 }
 
 // truncates and/or pads if necessary
-func ResizeForTransport(req, resp *dns.Msg, proto string) {
+func ResizeForTransport(req, resp *dns.Msg, proto Proto) {
 	switch proto {
-	case ProtoUDP:
+	case UDP:
 		forceCompress := resp.Compress
 		resp.Truncate(GetMaxUdpSize(req))
 		if forceCompress {
 			resp.Compress = true
 		}
-	case ProtoTLS, ProtoQUIC:
+	case TLS, QUIC:
 		if HasPadding(req) {
 			AddPadding(resp, ResponsePaddingBlockLength)
 		}

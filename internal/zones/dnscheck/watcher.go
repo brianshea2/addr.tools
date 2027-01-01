@@ -6,11 +6,12 @@ import (
 	"net"
 	"sync"
 
+	"github.com/brianshea2/addr.tools/internal/dnsutil"
 	"github.com/miekg/dns"
 )
 
 type Watcher interface {
-	Send(req *dns.Msg, proto string, remoteAddr net.Addr, connState *tls.ConnectionState)
+	Send(req *dns.Msg, proto dnsutil.Proto, remoteAddr net.Addr, connState *tls.ConnectionState)
 }
 
 type WatcherHub interface {

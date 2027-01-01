@@ -28,15 +28,16 @@ func MsgAcceptFunc(dh dns.Header) dns.MsgAcceptAction {
 
 type LoggingResponseWriter struct {
 	dns.ResponseWriter
-	start     time.Time
-	rcode     int
-	anCount   int
-	nsCount   int
-	exCount   int
-	connState *tls.ConnectionState
+	start   time.Time
+	rcode   int
+	anCount int
+	nsCount int
+	exCount int
 }
 
-func (w *LoggingResponseWriter) ConnectionState() *tls.ConnectionState { return w.connState }
+func (w *LoggingResponseWriter) ConnectionState() *tls.ConnectionState {
+	return w.ResponseWriter.(dns.ConnectionStater).ConnectionState()
+}
 
 func (w *LoggingResponseWriter) WriteMsg(m *dns.Msg) error {
 	w.rcode = m.Rcode
@@ -65,13 +66,8 @@ func (h *LoggingHandler) TLSCount() uint64  { return h.tlsCount.Load() }
 func (h *LoggingHandler) QUICCount() uint64 { return h.quicCount.Load() }
 
 func (h *LoggingHandler) ServeDNS(w dns.ResponseWriter, req *dns.Msg) {
-	lw := &LoggingResponseWriter{
-		ResponseWriter: w,
-		start:          time.Now(),
-		connState:      w.(dns.ConnectionStater).ConnectionState(),
-	}
-	w = lw
-	h.Next.ServeDNS(w, req)
+	lw := &LoggingResponseWriter{ResponseWriter: w, start: time.Now()}
+	h.Next.ServeDNS(lw, req)
 	switch a := w.RemoteAddr().(type) {
 	case *net.UDPAddr:
 		if a.IP.To4() == nil {
@@ -79,28 +75,29 @@ func (h *LoggingHandler) ServeDNS(w dns.ResponseWriter, req *dns.Msg) {
 		} else {
 			h.ip4Count.Add(1)
 		}
-		if w.(dns.ConnectionStater).ConnectionState() != nil {
-			h.quicCount.Add(1)
-		} else {
-			h.udpCount.Add(1)
-		}
 	case *net.TCPAddr:
 		if a.IP.To4() == nil {
 			h.ip6Count.Add(1)
 		} else {
 			h.ip4Count.Add(1)
 		}
-		if w.(dns.ConnectionStater).ConnectionState() != nil {
-			h.tlsCount.Add(1)
-		} else {
-			h.tcpCount.Add(1)
-		}
+	}
+	proto := GetProtocol(w)
+	switch proto {
+	case UDP:
+		h.udpCount.Add(1)
+	case TCP:
+		h.tcpCount.Add(1)
+	case TLS:
+		h.tlsCount.Add(1)
+	case QUIC:
+		h.quicCount.Add(1)
 	}
 	if h.Logger != nil {
 		h.Logger.Printf(
 			"%vms %s %s %s %s %s %s an:%v ns:%v ex:%v %s",
 			time.Since(lw.start).Milliseconds(),
-			GetProtocol(w),
+			proto,
 			dns.RcodeToString[lw.rcode],
 			dns.OpcodeToString[req.Opcode],
 			dns.Class(req.Question[0].Qclass),
